@@ -51,7 +51,7 @@ export function DoneScreen({ route, navigation }: Props) {
         </View>
 
         <TouchableOpacity
-          style={styles.restartButton}
+          style={[styles.restartButton, didComplete && styles.restartButtonComplete]}
           onPress={() => navigation.popToTop()}
           activeOpacity={0.85}
         >
@@ -112,6 +112,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: theme.colors.border,
+  },
+  restartButtonComplete: {
+    backgroundColor: theme.colors.accent,
+    borderColor: theme.colors.accent,
   },
   restartText: {
     fontSize: theme.typography.buttonSize,

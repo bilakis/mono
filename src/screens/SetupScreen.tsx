@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -34,6 +34,7 @@ export function SetupScreen({ navigation }: Props) {
   const [taskName, setTaskName] = useState('');
   const [selectedMinutes, setSelectedMinutes] = useState<number | null>(25);
   const [customMinutes, setCustomMinutes] = useState('');
+  const [inputFocused, setInputFocused] = useState(false);
 
   const isCustom = selectedMinutes === null;
   const effectiveMinutes = isCustom
@@ -71,9 +72,11 @@ export function SetupScreen({ navigation }: Props) {
           <View style={styles.taskSection}>
             <Text style={styles.label}>WHAT ARE YOU WORKING ON?</Text>
             <TextInput
-              style={styles.taskInput}
+              style={[styles.taskInput, inputFocused && styles.taskInputFocused]}
               value={taskName}
               onChangeText={setTaskName}
+              onFocus={() => setInputFocused(true)}
+              onBlur={() => setInputFocused(false)}
               placeholder="Name your session..."
               placeholderTextColor={theme.colors.textMuted}
               autoFocus
@@ -157,6 +160,7 @@ const styles = StyleSheet.create({
     color: theme.colors.accent,
     letterSpacing: 6,
     marginBottom: theme.spacing.xxl,
+    textAlign: 'center',
   },
   taskSection: {
     marginBottom: theme.spacing.xl,
@@ -175,6 +179,9 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.sm,
     borderBottomWidth: 2,
     borderBottomColor: theme.colors.border,
+  },
+  taskInputFocused: {
+    borderBottomColor: theme.colors.accent,
   },
   durationSection: {
     marginBottom: theme.spacing.xxl,

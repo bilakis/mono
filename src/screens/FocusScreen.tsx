@@ -106,7 +106,7 @@ export function FocusScreen({ route, navigation }: Props) {
       {/* Circular ring + timer centered */}
       <View style={styles.timerArea}>
         <View style={styles.ringWrapper}>
-          <CircularRing progress={progressPct} size={RING_SIZE} strokeWidth={3} />
+          <CircularRing progress={progressPct} size={RING_SIZE} strokeWidth={4} />
           <View style={styles.timerOverlay}>
             <TimerDisplay
               secondsRemaining={secondsRemaining}
