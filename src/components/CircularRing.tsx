@@ -12,7 +12,7 @@ interface CircularRingProps {
 export function CircularRing({
   progress,
   size = 300,
-  strokeWidth = 3,
+  strokeWidth = 5,
 }: CircularRingProps) {
   const radius = (size / 2) - strokeWidth / 2;
   const circumference = 2 * Math.PI * radius;
@@ -21,7 +21,12 @@ export function CircularRing({
 
   return (
     <View style={[styles.container, { width: size, height: size }]}>
-      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+      {/* scaleX: -1 reverses arc direction (right-to-left / counterclockwise) */}
+      <Svg
+        width={size}
+        height={size}
+        style={[StyleSheet.absoluteFill, { transform: [{ scaleX: -1 }] }]}
+      >
         {/* Track — full circle, dim */}
         <Circle
           cx={size / 2}

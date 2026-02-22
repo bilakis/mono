@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';
@@ -21,7 +21,8 @@ import { theme } from '../constants/theme';
 type Props = StackScreenProps<RootStackParamList, 'Focus'>;
 
 const LONG_PRESS_DURATION = 1500;
-const RING_SIZE = 280;
+// Fill ~85% of screen width, capped at 360px
+const RING_SIZE = Math.min(Dimensions.get('window').width * 0.85, 360);
 
 export function FocusScreen({ route, navigation }: Props) {
   const { taskName, durationSeconds } = route.params;
