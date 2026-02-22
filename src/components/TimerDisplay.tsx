@@ -1,13 +1,5 @@
-import React, { useEffect } from 'react';
-import { Text, StyleSheet } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withRepeat,
-  withSequence,
-  withTiming,
-  Easing,
-} from 'react-native-reanimated';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Text, StyleSheet } from 'react-native';
 import { theme } from '../constants/theme';
 
 interface TimerDisplayProps {
@@ -22,29 +14,26 @@ function formatTime(seconds: number): string {
 }
 
 export function TimerDisplay({ secondsRemaining, isRunning }: TimerDisplayProps) {
-  const scale = useSharedValue(1);
+  const scale = useRef(new Animated.Value(1)).current;
+  const loopRef = useRef<Animated.CompositeAnimation | null>(null);
 
   useEffect(() => {
     if (isRunning) {
-      scale.value = withRepeat(
-        withSequence(
-          withTiming(1.02, { duration: 1200, easing: Easing.inOut(Easing.sin) }),
-          withTiming(1.0, { duration: 1200, easing: Easing.inOut(Easing.sin) })
-        ),
-        -1,
-        false
+      loopRef.current = Animated.loop(
+        Animated.sequence([
+          Animated.timing(scale, { toValue: 1.02, duration: 1200, useNativeDriver: true }),
+          Animated.timing(scale, { toValue: 1.0, duration: 1200, useNativeDriver: true }),
+        ])
       );
+      loopRef.current.start();
     } else {
-      scale.value = withTiming(1.0, { duration: 300 });
+      loopRef.current?.stop();
+      Animated.timing(scale, { toValue: 1.0, duration: 300, useNativeDriver: true }).start();
     }
-  }, [isRunning, scale]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
+  }, [isRunning]);
 
   return (
-    <Animated.View style={animatedStyle}>
+    <Animated.View style={{ transform: [{ scale }] }}>
       <Text style={styles.timerText}>
         {formatTime(secondsRemaining)}
       </Text>

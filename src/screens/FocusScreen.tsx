@@ -1,15 +1,8 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, Dimensions } from 'react-native';
+import { Animated, View, Text, StyleSheet, Modal, TouchableOpacity, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  runOnJS,
-} from 'react-native-reanimated';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import type { StackScreenProps } from '@react-navigation/stack';
 import type { RootStackParamList } from '../../App';
 import { useTimer } from '../hooks/useTimer';
@@ -61,29 +54,37 @@ export function FocusScreen({ route, navigation }: Props) {
     }
   }, [secondsRemaining, status]);
 
-  const holdProgress = useSharedValue(0);
+  // Hold progress bar
+  const holdProgress = useRef(new Animated.Value(0)).current;
+  const holdAnimRef = useRef<Animated.CompositeAnimation | null>(null);
 
-  const triggerConfirm = useCallback(() => {
+  const handlePressIn = useCallback(() => {
+    holdAnimRef.current = Animated.timing(holdProgress, {
+      toValue: 1,
+      duration: LONG_PRESS_DURATION,
+      useNativeDriver: false,
+    });
+    holdAnimRef.current.start();
+  }, [holdProgress]);
+
+  const handlePressOut = useCallback(() => {
+    holdAnimRef.current?.stop();
+    Animated.timing(holdProgress, {
+      toValue: 0,
+      duration: 250,
+      useNativeDriver: false,
+    }).start();
+  }, [holdProgress]);
+
+  const handleLongPress = useCallback(() => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     setShowConfirm(true);
   }, []);
 
-  const longPress = Gesture.LongPress()
-    .minDuration(LONG_PRESS_DURATION)
-    .onBegin(() => {
-      holdProgress.value = withTiming(1, { duration: LONG_PRESS_DURATION });
-    })
-    .onStart(() => {
-      holdProgress.value = 1;
-      runOnJS(triggerConfirm)();
-    })
-    .onFinalize(() => {
-      holdProgress.value = withTiming(0, { duration: 250 });
-    });
-
-  const holdBarStyle = useAnimatedStyle(() => ({
-    width: `${holdProgress.value * 100}%`,
-  }));
+  const holdBarWidth = holdProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0%', '100%'],
+  });
 
   const handleConfirmGiveUp = useCallback(() => {
     setShowConfirm(false);
@@ -117,14 +118,20 @@ export function FocusScreen({ route, navigation }: Props) {
 
       {/* Give Up — requires 1.5s hold */}
       <View style={styles.giveUpArea}>
-        <GestureDetector gesture={longPress}>
+        <TouchableOpacity
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
+          onLongPress={handleLongPress}
+          delayLongPress={LONG_PRESS_DURATION}
+          activeOpacity={1}
+        >
           <View style={styles.holdZone}>
             <View style={styles.holdBarTrack}>
-              <Animated.View style={[styles.holdBarFill, holdBarStyle]} />
+              <Animated.View style={[styles.holdBarFill, { width: holdBarWidth }]} />
             </View>
             <Text style={styles.holdLabel}>hold to give up</Text>
           </View>
-        </GestureDetector>
+        </TouchableOpacity>
       </View>
 
       {/* Confirmation modal */}

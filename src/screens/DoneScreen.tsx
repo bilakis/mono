@@ -1,14 +1,7 @@
-import React, { useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  withDelay,
-  Easing,
-} from 'react-native-reanimated';
 import type { StackScreenProps } from '@react-navigation/stack';
 import type { RootStackParamList } from '../../App';
 import { theme } from '../constants/theme';
@@ -25,29 +18,23 @@ function formatDuration(seconds: number): string {
 export function DoneScreen({ route, navigation }: Props) {
   const { taskName, durationSeconds, didComplete } = route.params;
 
-  const opacity = useSharedValue(0);
-  const translateY = useSharedValue(24);
+  const opacity = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(24)).current;
 
   useEffect(() => {
     if (didComplete) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
-    opacity.value = withDelay(80, withTiming(1, { duration: 500 }));
-    translateY.value = withDelay(
-      80,
-      withTiming(0, { duration: 500, easing: Easing.out(Easing.cubic) })
-    );
+    Animated.parallel([
+      Animated.timing(opacity, { toValue: 1, duration: 500, delay: 80, useNativeDriver: true }),
+      Animated.timing(translateY, { toValue: 0, duration: 500, delay: 80, useNativeDriver: true }),
+    ]).start();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-    transform: [{ translateY: translateY.value }],
-  }));
-
   return (
     <SafeAreaView style={styles.container}>
-      <Animated.View style={[styles.content, animatedStyle]}>
+      <Animated.View style={[styles.content, { opacity, transform: [{ translateY }] }]}>
 
         <View style={styles.top}>
           <Text style={styles.statusLabel}>
