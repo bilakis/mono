@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -14,15 +14,19 @@ import type { StackScreenProps } from '@react-navigation/stack';
 import type { RootStackParamList } from '../../App';
 import { useTimer } from '../hooks/useTimer';
 import { TimerDisplay } from '../components/TimerDisplay';
+import { CircularRing } from '../components/CircularRing';
+import { scheduleSessionEnd, cancelNotification } from '../utils/notifications';
 import { theme } from '../constants/theme';
 
 type Props = StackScreenProps<RootStackParamList, 'Focus'>;
 
 const LONG_PRESS_DURATION = 1500;
+const RING_SIZE = 280;
 
 export function FocusScreen({ route, navigation }: Props) {
   const { taskName, durationSeconds } = route.params;
   const [showConfirm, setShowConfirm] = useState(false);
+  const notificationIdRef = useRef<string | null>(null);
 
   useKeepAwake();
 
@@ -35,10 +39,26 @@ export function FocusScreen({ route, navigation }: Props) {
 
   const { secondsRemaining, status, start, giveUp } = useTimer(handleComplete);
 
+  // Start timer and schedule end notification on mount
   useEffect(() => {
     start(durationSeconds);
+    scheduleSessionEnd(taskName, durationSeconds).then(id => {
+      notificationIdRef.current = id;
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Haptic countdown — last 10 seconds
+  useEffect(() => {
+    if (status !== 'running') return;
+    if (secondsRemaining <= 0 || secondsRemaining > 10) return;
+
+    if (secondsRemaining <= 3) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    } else {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+  }, [secondsRemaining, status]);
 
   const holdProgress = useSharedValue(0);
 
@@ -66,12 +86,13 @@ export function FocusScreen({ route, navigation }: Props) {
 
   const handleConfirmGiveUp = useCallback(() => {
     setShowConfirm(false);
+    cancelNotification(notificationIdRef.current);
     giveUp();
   }, [giveUp]);
 
-  // Compute how much time has elapsed for the progress ring
-  const elapsed = durationSeconds - secondsRemaining;
-  const progressPct = durationSeconds > 0 ? elapsed / durationSeconds : 0;
+  const progressPct = durationSeconds > 0
+    ? (durationSeconds - secondsRemaining) / durationSeconds
+    : 0;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -80,19 +101,16 @@ export function FocusScreen({ route, navigation }: Props) {
         {taskName}
       </Text>
 
-      {/* Timer in center */}
+      {/* Circular ring + timer centered */}
       <View style={styles.timerArea}>
-        <TimerDisplay
-          secondsRemaining={secondsRemaining}
-          isRunning={status === 'running'}
-        />
-        <View style={styles.progressTrack}>
-          <Animated.View
-            style={[
-              styles.progressFill,
-              { width: `${progressPct * 100}%` },
-            ]}
-          />
+        <View style={styles.ringWrapper}>
+          <CircularRing progress={progressPct} size={RING_SIZE} strokeWidth={3} />
+          <View style={styles.timerOverlay}>
+            <TimerDisplay
+              secondsRemaining={secondsRemaining}
+              isRunning={status === 'running'}
+            />
+          </View>
         </View>
       </View>
 
@@ -152,19 +170,17 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    gap: theme.spacing.lg,
   },
-  progressTrack: {
-    width: '100%',
-    height: 2,
-    backgroundColor: theme.colors.border,
-    borderRadius: 1,
-    overflow: 'hidden',
+  ringWrapper: {
+    width: RING_SIZE,
+    height: RING_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  progressFill: {
-    height: '100%',
-    backgroundColor: theme.colors.accent,
-    borderRadius: 1,
+  timerOverlay: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   giveUpArea: {
     paddingBottom: theme.spacing.lg,

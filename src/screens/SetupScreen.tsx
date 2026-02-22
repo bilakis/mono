@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,7 @@ import * as Haptics from 'expo-haptics';
 import type { StackScreenProps } from '@react-navigation/stack';
 import type { RootStackParamList } from '../../App';
 import { theme } from '../constants/theme';
+import { requestPermission } from '../utils/notifications';
 
 type Props = StackScreenProps<RootStackParamList, 'Setup'>;
 
@@ -25,6 +26,11 @@ const PRESETS = [
 ] as const;
 
 export function SetupScreen({ navigation }: Props) {
+  // Request notification permission silently on first visit
+  useEffect(() => {
+    requestPermission();
+  }, []);
+
   const [taskName, setTaskName] = useState('');
   const [selectedMinutes, setSelectedMinutes] = useState<number | null>(25);
   const [customMinutes, setCustomMinutes] = useState('');
