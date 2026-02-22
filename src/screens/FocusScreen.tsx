@@ -163,9 +163,10 @@ const styles = StyleSheet.create({
   taskName: {
     fontSize: theme.typography.taskNameSize,
     fontWeight: theme.typography.taskNameWeight,
-    color: theme.colors.textMuted,
+    color: theme.colors.accent,
     marginTop: theme.spacing.xl,
     letterSpacing: 0.5,
+    textAlign: 'center',
   },
   timerArea: {
     flex: 1,
