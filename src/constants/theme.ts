@@ -1,0 +1,38 @@
+export const theme = {
+  colors: {
+    background: '#0A0A0A',
+    surface: '#141414',
+    accent: '#FF3B30',
+    accentDim: '#7A1A15',
+    text: '#FFFFFF',
+    textMuted: '#555555',
+    chip: '#1C1C1C',
+    chipSelected: '#FF3B30',
+    border: '#2A2A2A',
+  },
+  spacing: {
+    xs: 8,
+    sm: 12,
+    md: 20,
+    lg: 32,
+    xl: 48,
+    xxl: 64,
+  },
+  typography: {
+    timerSize: 88,
+    timerWeight: '800' as const,
+    taskNameSize: 20,
+    taskNameWeight: '600' as const,
+    headingSize: 40,
+    headingWeight: '800' as const,
+    labelSize: 12,
+    labelWeight: '600' as const,
+    buttonSize: 17,
+    buttonWeight: '700' as const,
+  },
+  radius: {
+    chip: 10,
+    button: 16,
+    input: 14,
+  },
+} as const;

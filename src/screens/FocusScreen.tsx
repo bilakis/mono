@@ -1,0 +1,246 @@
+import React, { useState, useCallback, useEffect } from 'react';
+import { View, Text, StyleSheet, Modal, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useKeepAwake } from 'expo-keep-awake';
+import * as Haptics from 'expo-haptics';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  runOnJS,
+} from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import type { StackScreenProps } from '@react-navigation/stack';
+import type { RootStackParamList } from '../../App';
+import { useTimer } from '../hooks/useTimer';
+import { TimerDisplay } from '../components/TimerDisplay';
+import { theme } from '../constants/theme';
+
+type Props = StackScreenProps<RootStackParamList, 'Focus'>;
+
+const LONG_PRESS_DURATION = 1500;
+
+export function FocusScreen({ route, navigation }: Props) {
+  const { taskName, durationSeconds } = route.params;
+  const [showConfirm, setShowConfirm] = useState(false);
+
+  useKeepAwake();
+
+  const handleComplete = useCallback(
+    (didComplete: boolean) => {
+      navigation.replace('Done', { taskName, durationSeconds, didComplete });
+    },
+    [navigation, taskName, durationSeconds]
+  );
+
+  const { secondsRemaining, status, start, giveUp } = useTimer(handleComplete);
+
+  useEffect(() => {
+    start(durationSeconds);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const holdProgress = useSharedValue(0);
+
+  const triggerConfirm = useCallback(() => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    setShowConfirm(true);
+  }, []);
+
+  const longPress = Gesture.LongPress()
+    .minDuration(LONG_PRESS_DURATION)
+    .onBegin(() => {
+      holdProgress.value = withTiming(1, { duration: LONG_PRESS_DURATION });
+    })
+    .onStart(() => {
+      holdProgress.value = 1;
+      runOnJS(triggerConfirm)();
+    })
+    .onFinalize(() => {
+      holdProgress.value = withTiming(0, { duration: 250 });
+    });
+
+  const holdBarStyle = useAnimatedStyle(() => ({
+    width: `${holdProgress.value * 100}%`,
+  }));
+
+  const handleConfirmGiveUp = useCallback(() => {
+    setShowConfirm(false);
+    giveUp();
+  }, [giveUp]);
+
+  // Compute how much time has elapsed for the progress ring
+  const elapsed = durationSeconds - secondsRemaining;
+  const progressPct = durationSeconds > 0 ? elapsed / durationSeconds : 0;
+
+  return (
+    <SafeAreaView style={styles.container}>
+      {/* Task name at top */}
+      <Text style={styles.taskName} numberOfLines={2}>
+        {taskName}
+      </Text>
+
+      {/* Timer in center */}
+      <View style={styles.timerArea}>
+        <TimerDisplay
+          secondsRemaining={secondsRemaining}
+          isRunning={status === 'running'}
+        />
+        <View style={styles.progressTrack}>
+          <Animated.View
+            style={[
+              styles.progressFill,
+              { width: `${progressPct * 100}%` },
+            ]}
+          />
+        </View>
+      </View>
+
+      {/* Give Up — requires 1.5s hold */}
+      <View style={styles.giveUpArea}>
+        <GestureDetector gesture={longPress}>
+          <View style={styles.holdZone}>
+            <View style={styles.holdBarTrack}>
+              <Animated.View style={[styles.holdBarFill, holdBarStyle]} />
+            </View>
+            <Text style={styles.holdLabel}>hold to give up</Text>
+          </View>
+        </GestureDetector>
+      </View>
+
+      {/* Confirmation modal */}
+      <Modal visible={showConfirm} transparent animationType="fade">
+        <View style={styles.overlay}>
+          <View style={styles.modal}>
+            <Text style={styles.modalTitle}>Give up?</Text>
+            <Text style={styles.modalBody}>
+              This session will be marked incomplete.
+            </Text>
+            <TouchableOpacity
+              style={styles.keepGoingBtn}
+              onPress={() => setShowConfirm(false)}
+            >
+              <Text style={styles.keepGoingText}>Keep Going</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.giveUpBtn}
+              onPress={handleConfirmGiveUp}
+            >
+              <Text style={styles.giveUpText}>Give Up</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+    paddingHorizontal: theme.spacing.lg,
+  },
+  taskName: {
+    fontSize: theme.typography.taskNameSize,
+    fontWeight: theme.typography.taskNameWeight,
+    color: theme.colors.textMuted,
+    marginTop: theme.spacing.xl,
+    letterSpacing: 0.5,
+  },
+  timerArea: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: theme.spacing.lg,
+  },
+  progressTrack: {
+    width: '100%',
+    height: 2,
+    backgroundColor: theme.colors.border,
+    borderRadius: 1,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: theme.colors.accent,
+    borderRadius: 1,
+  },
+  giveUpArea: {
+    paddingBottom: theme.spacing.lg,
+    alignItems: 'center',
+  },
+  holdZone: {
+    alignItems: 'center',
+    paddingVertical: theme.spacing.md,
+    paddingHorizontal: theme.spacing.xl,
+    gap: theme.spacing.xs,
+  },
+  holdBarTrack: {
+    width: 120,
+    height: 2,
+    backgroundColor: theme.colors.border,
+    borderRadius: 1,
+    overflow: 'hidden',
+  },
+  holdBarFill: {
+    height: '100%',
+    backgroundColor: theme.colors.accent,
+    borderRadius: 1,
+  },
+  holdLabel: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: theme.colors.textMuted,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+  },
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.85)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: theme.spacing.lg,
+  },
+  modal: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: 20,
+    padding: theme.spacing.lg,
+    width: '100%',
+    gap: theme.spacing.sm,
+  },
+  modalTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: theme.colors.text,
+    marginBottom: 4,
+  },
+  modalBody: {
+    fontSize: 15,
+    color: theme.colors.textMuted,
+    marginBottom: theme.spacing.md,
+    lineHeight: 22,
+  },
+  keepGoingBtn: {
+    backgroundColor: theme.colors.accent,
+    borderRadius: theme.radius.button,
+    paddingVertical: theme.spacing.md,
+    alignItems: 'center',
+  },
+  keepGoingText: {
+    fontSize: theme.typography.buttonSize,
+    fontWeight: theme.typography.buttonWeight,
+    color: theme.colors.text,
+    letterSpacing: 1,
+  },
+  giveUpBtn: {
+    paddingVertical: theme.spacing.md,
+    alignItems: 'center',
+  },
+  giveUpText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: theme.colors.textMuted,
+    letterSpacing: 1,
+  },
+});
